@@ -270,6 +270,12 @@ const ST_ICON={'ของสด':'🥬','ของแช่แข็ง':'🧊',
 const stOf=i=>ST.includes(i.st)?i.st:'ของสด';
 const MEAT=['s-chicken','f-chickmince','f-beef','f-shrimp','y-squid'];
 const mRank=i=>{const k=MEAT.indexOf(i.id);return k>=0?k:(/^(อก|น่อง|ปีก)?ไก่(?!ยอ)|^เนื้อ|^กุ้ง|^หมึก/.test(String(i.name||''))?MEAT.length:99)};
+const SEC=['ครัว','ยำ-ทานเล่น','บิงซู','เครื่องดื่ม'];
+const SEC_ICON={'ครัว':'🍳','ยำ-ทานเล่น':'🥗','บิงซู':'🍧','เครื่องดื่ม':'🧋'};
+const secOfCat=c=>{c=String(c||'');return c==='บิงซู'?'บิงซู':(c==='ยำ'||c==='อาหารทานเล่น')?'ยำ-ทานเล่น':(c==='เครื่องดื่ม'||/บรรจุ|ของใช้/.test(c))?'เครื่องดื่ม':'ครัว'};
+/* นับสต็อก: แบ่งตามจุดทำงาน แล้วเรียงตามประเภทการเก็บในแต่ละจุด */
+function sections(){const m=new Map(SEC.map(t=>[t,[]]));DATA.ings.forEach(i=>m.get(secOfCat(i.cat)).push(i));
+  return [...m].filter(([,l])=>l.length).map(([t,l])=>[t,l.sort((a,b)=>ST.indexOf(stOf(a))-ST.indexOf(stOf(b))||mRank(a)-mRank(b)||String(a.name).localeCompare(b.name,'th'))])}
 function groups(){const m=new Map(ST.map(t=>[t,[]]));DATA.ings.forEach(i=>m.get(stOf(i)).push(i));
   return [...m].filter(([,l])=>l.length).map(([t,l])=>[t,l.sort((a,b)=>mRank(a)-mRank(b)||String(a.name).localeCompare(b.name,'th'))])}
 
@@ -344,10 +350,10 @@ $('#fRecv').onsubmit=async e=>{e.preventDefault();
 
 /* ---------- count ---------- */
 function renderCount(){
-  const q=$('#cSearch').value.trim().toLowerCase(),gs=groups();
-  $('#cChips').innerHTML=[['','ทั้งหมด'],...gs.map(([c,l])=>[c,(ST_ICON[c]||'')+' '+c+' '+l.length])].map(([v,l])=>`<button type="button" class="chip" data-c="${esc(v)}" aria-pressed="${cat===v}">${esc(l)}</button>`).join('');
+  const q=$('#cSearch').value.trim().toLowerCase(),gs=sections();if(cat&&!gs.some(([c])=>c===cat))cat='';
+  $('#cChips').innerHTML=[['','ทั้งหมด'],...gs.map(([c,l])=>[c,(SEC_ICON[c]||'')+' '+c+' '+l.length])].map(([v,l])=>`<button type="button" class="chip" data-c="${esc(v)}" aria-pressed="${cat===v}">${esc(l)}</button>`).join('');
   const list=gs.filter(([c])=>!cat||c===cat).map(([c,l])=>[c,l.filter(i=>!q||String(i.name).toLowerCase().includes(q))]).filter(([,l])=>l.length);
-  $('#cList').innerHTML=list.length?list.map(([c,l])=>`<div class="cat">${ST_ICON[c]||''} ${esc(c)}</div>`+l.map(i=>`<div class="row${counts[i.id]!=null&&counts[i.id]!==''?' filled':''}"><div><b>${esc(i.name)}</b><div class="u">หน่วย: ${esc(i.unit)}</div></div><input type="number" min="0" step="any" inputmode="decimal" placeholder="นับได้" data-id="${esc(i.id)}" value="${esc(counts[i.id]??'')}" aria-label="นับได้ ${esc(i.name)}"></div>`).join('')).join('')
+  $('#cList').innerHTML=list.length?list.map(([c,l])=>`<div class="cat">${SEC_ICON[c]||''} ${esc(c)}</div>`+l.map(i=>`<div class="row${counts[i.id]!=null&&counts[i.id]!==''?' filled':''}"><div><b>${esc(i.name)}</b><div class="u">${ST_ICON[stOf(i)]||''} ${esc(stOf(i))} · หน่วย: ${esc(i.unit)}</div></div><input type="number" min="0" step="any" inputmode="decimal" placeholder="นับได้" data-id="${esc(i.id)}" value="${esc(counts[i.id]??'')}" aria-label="นับได้ ${esc(i.name)}"></div>`).join('')).join('')
     :'<p class="muted">ไม่พบวัตถุดิบ</p>';
   sumCount();
 }
