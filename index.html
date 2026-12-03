@@ -71,6 +71,10 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
 .dGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .dGrid input{text-align:center;padding:10px 6px}
 .dGrid label{font-size:.8rem}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px 8px;font-weight:600;border-radius:10px;background:var(--surface)}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.shiftrow{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
 .tbl{overflow-x:auto}
 .tbl table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:420px}
 .tbl th,.tbl td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -155,6 +159,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
       <div style="display:flex;justify-content:space-between;align-items:center"><h2>สมุดของสดรายวัน</h2><button type="button" class="ghost" data-go="vHome">← กลับ</button></div>
       <p class="small muted" style="margin:0">นับเป็น <b>ถุง</b> · ยกมา + รับเพิ่ม − ใช้ไป = คงเหลือ (คิดให้อัตโนมัติ) · ยอดยกมาดึงจากคงเหลือครั้งล่าสุด แก้ได้ถ้าไม่ตรง · รายการไหนไม่มีความเคลื่อนไหว ปล่อยว่าง</p>
       <label>วันที่<input id="uDate" type="date" required></label>
+      <div class="shiftrow">กะ<div class="seg" data-seg="shift" role="group" aria-label="กะ"></div></div>
       <div id="uList"></div>
       <div class="msg" id="uMsg" hidden></div>
       <button class="primary" id="uSave" disabled>บันทึกสมุดของสด</button>
@@ -188,6 +193,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center"><h2>นับสต็อก</h2><button type="button" class="ghost" data-go="vHome">← กลับ</button></div>
       <div class="grid2"><label>วันที่<input id="cDate" type="date"></label><label>ค้นหา<input id="cSearch" type="search" placeholder="ชื่อวัตถุดิบ"></label></div>
+      <div class="shiftrow">กะ<div class="seg" data-seg="shift" role="group" aria-label="กะ"></div></div>
       <div class="chips" id="cChips"></div>
       <div class="prog" id="cProg"></div>
       <div id="cList"></div>
@@ -223,7 +229,7 @@ function drawRecent(){const a=loadRecent();$('#recent').hidden=!a.length;
   $('#recentList').innerHTML=a.map(x=>`<li>${esc(x.t)}<span>${new Date(x.at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span></li>`).join('')}
 function errText(e){return (e&&e.message||String(e)).replace(/^Exception:\s*/,'').replace(/^Error:\s*/,'')}
 let CUR='vPin',BACK='vHome';
-function show(id){if(id==='vNew'&&CUR!=='vNew')BACK=CUR==='vRecv'?'vRecv':'vHome';CUR=id;['vPin','vHome','vRecv','vNew','vCount','vUse'].forEach(v=>$('#'+v).hidden=v!==id);window.scrollTo(0,0);if(id==='vCount')renderCount();if(id==='vUse')loadDaily()}
+function show(id){if(id==='vNew'&&CUR!=='vNew')BACK=CUR==='vRecv'?'vRecv':'vHome';CUR=id;['vPin','vHome','vRecv','vNew','vCount','vUse'].forEach(v=>$('#'+v).hidden=v!==id);window.scrollTo(0,0);if(id==='vCount'||id==='vUse'){SHIFT=defShift();drawShift()}if(id==='vCount')renderCount();if(id==='vUse')loadDaily()}
 function note(el,cls,t){el.className='msg '+cls;el.textContent=t;el.hidden=!t}
 
 /* ---------- who is this ---------- */
@@ -345,7 +351,7 @@ function renderCount(){
     :'<p class="muted">ไม่พบวัตถุดิบ</p>';
   sumCount();
 }
-function sumCount(){const n=Object.values(counts).filter(v=>v!=='').length;$('#cProg').innerHTML=`นับแล้ว <b>${n}</b> จาก ${DATA.ings.length} รายการ · ช่องที่เว้นว่าง = ไม่ได้นับ`;$('#cSave').disabled=!n;$('#cSave').textContent=n?`บันทึกยอดนับ ${n} รายการ`:'บันทึกยอดนับ'}
+function sumCount(){const n=Object.values(counts).filter(v=>v!=='').length;$('#cProg').innerHTML=`นับแล้ว <b>${n}</b> จาก ${DATA.ings.length} รายการ · ช่องที่เว้นว่าง = ไม่ได้นับ`;$('#cSave').disabled=!n;$('#cSave').textContent=n?`บันทึกยอดนับ ${n} รายการ · ${SHIFT}`:'บันทึกยอดนับ'}
 $('#cList').oninput=e=>{const el=e.target.closest('input[data-id]');if(!el)return;counts[el.dataset.id]=el.value;el.closest('.row').classList.toggle('filled',el.value!=='');sumCount()};
 $('#cSearch').oninput=renderCount;
 $('#cList').onkeydown=e=>{if(e.key!=='Enter')return;const ins=$$('#cList input[data-id]'),k=ins.indexOf(e.target);if(k<0)return;e.preventDefault();(ins[k+1]||$('#cSave')).focus()};
@@ -353,9 +359,16 @@ $('#cChips').onclick=e=>{const b=e.target.closest('[data-c]');if(b){cat=b.datase
 $('#cSave').onclick=async()=>{
   const items=Object.entries(counts).filter(([,v])=>v!=='').map(([ingId,qty])=>({ingId,qty}));if(!items.length)return;
   $('#cSave').disabled=true;note($('#cMsg'),'warn','กำลังบันทึก…');
-  try{const r=await call('submitCount',CRED,{items,date:$('#cDate').value,photos:photos.c});
+  try{const r=await call('submitCount',CRED,{items,date:$('#cDate').value,photos:photos.c,shift:SHIFT});
     counts={};photos.c=[];drawPh('c');note($('#cMsg'),'','');note($('#homeMsg'),'ok','✓ '+r.msg);pushRecent(r.msg);show('vHome')}
   catch(err){note($('#cMsg'),'err',errText(err));$('#cSave').disabled=false}};
+
+/* กะ: เลือกให้ตามเวลา (ก่อน 15:00 = กะเช้า) แก้ได้ */
+const SHIFTS=['กะเช้า','กะเย็น'];let SHIFT='';
+const defShift=()=>new Date().getHours()<15?'กะเช้า':'กะเย็น';
+function drawShift(){$$('[data-seg="shift"]').forEach(g=>g.innerHTML=SHIFTS.map(s=>`<button type="button" data-shift="${s}" aria-pressed="${SHIFT===s}">${s==='กะเช้า'?'🌅':'🌙'} ${s}</button>`).join(''));if(typeof sumCount==='function')sumCount();if(typeof dailySum==='function')dailySum()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-shift]');if(b){SHIFT=b.dataset.shift;drawShift()}});
+SHIFT=defShift();
 
 /* สมุดของสดรายวัน (ถุง) */
 const USE=[{k:'chicken',ic:'🍗',n:'ไก่ชิ้น',s:'อกไก่'},{k:'mince',ic:'🥣',n:'ไก่บด',s:'ไก่สับ'},{k:'beef',ic:'🥩',n:'เนื้อ',s:'เนื้อวัว'},{k:'sea',ic:'🦐',n:'ทะเล',s:'กุ้ง + หมึก'}];
@@ -379,14 +392,14 @@ function calcItem(k){const box=$(`.dItem[data-k="${k}"]`),g=f=>box.querySelector
   out.textContent=g('carry')===''&&!active?'–':fmtN(rem);box.querySelector('.rem').classList.toggle('neg',rem<0);return active}
 function dailyItems(){return USE.filter(u=>$(`.dItem[data-k="${u.k}"]`).classList.contains('on')).map(u=>{const box=$(`.dItem[data-k="${u.k}"]`),g=f=>box.querySelector(`[data-f="${f}"]`).value;
   return {k:u.k,carry:g('carry'),recv:g('recv'),used:g('used'),note:g('note').trim()}})}
-function dailySum(){const n=USE.filter(u=>calcItem(u.k)).length;$('#uSave').disabled=!n;$('#uSave').textContent=n?`บันทึก ${n} รายการ`:'บันทึกสมุดของสด'}
+function dailySum(){const n=USE.filter(u=>calcItem(u.k)).length;$('#uSave').disabled=!n;$('#uSave').textContent=n?`บันทึก ${n} รายการ · ${SHIFT}`:'บันทึกสมุดของสด'}
 $('#uList').oninput=e=>{const el=e.target.closest('[data-f]');if(!el)return;if(el.dataset.f==='carry')el.dataset.touched='1';note($('#uMsg'),'','');dailySum()};
 $('#uList').onkeydown=e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;const ins=$$('#uList input'),k=ins.indexOf(e.target);if(k<0)return;e.preventDefault();(ins[k+1]||$('#uSave')).focus()};
 function drawHist(){
   $('#hChips').innerHTML=USE.map(u=>`<button type="button" class="chip" data-hk="${u.k}" aria-pressed="${hK===u.k}">${u.ic} ${u.n}</button>`).join('');
   if(!DAILY){$('#hTbl').innerHTML='<p class="muted small">กำลังโหลด…</p>';return}
   const rows=DAILY.filter(x=>x.k===hK).slice(-14).reverse();
-  $('#hTbl').innerHTML=rows.length?`<table><thead><tr><th>วันที่</th><th>ยกมา</th><th>รับเพิ่ม</th><th>ใช้ไป</th><th>คงเหลือ</th><th>ผู้เบิก / หมายเหตุ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(fmtD(r.date))}</td><td>${fmtN(r.carry)}</td><td>${r.recv?'+'+fmtN(r.recv):'–'}</td><td>${r.used?'−'+fmtN(r.used):'–'}</td><td class="r">${fmtN(r.remain)}</td><td>${esc([r.note,r.note&&r.note.includes(r.by)?'':'('+r.by+')'].filter(Boolean).join(' '))}</td></tr>`).join('')}</tbody></table>`
+  $('#hTbl').innerHTML=rows.length?`<table><thead><tr><th>วันที่</th><th>กะ</th><th>ยกมา</th><th>รับเพิ่ม</th><th>ใช้ไป</th><th>คงเหลือ</th><th>ผู้เบิก / หมายเหตุ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(fmtD(r.date))}</td><td>${esc((r.shift||'').replace('กะ',''))||'–'}</td><td>${fmtN(r.carry)}</td><td>${r.recv?'+'+fmtN(r.recv):'–'}</td><td>${r.used?'−'+fmtN(r.used):'–'}</td><td class="r">${fmtN(r.remain)}</td><td>${esc([r.note,r.note&&r.note.includes(r.by)?'':'('+r.by+')'].filter(Boolean).join(' '))}</td></tr>`).join('')}</tbody></table>`
     :'<p class="muted small">ยังไม่มีบันทึกของรายการนี้</p>'}
 $('#hChips').onclick=e=>{const b=e.target.closest('[data-hk]');if(b){hK=b.dataset.hk;drawHist()}};
 async function loadDaily(){drawHist();try{DAILY=(await call('getDaily',CRED)).rows||[]}catch(err){DAILY=DAILY||[];note($('#uMsg'),'err','โหลดยอดยกมาไม่ได้: '+errText(err))}fillCarry();dailySum();drawHist()}
@@ -394,7 +407,7 @@ $('#fUse').onsubmit=async e=>{e.preventDefault();const items=dailyItems();if(!it
   const miss=items.find(x=>x.carry==='');if(miss){note($('#uMsg'),'err','ใส่ยอดยกมาของ '+USE.find(u=>u.k===miss.k).n+' (ถ้าไม่มีเหลือ ใส่ 0)');return}
   const neg=items.find(x=>(+x.carry||0)+(+x.recv||0)-(+x.used||0)<0);if(neg){note($('#uMsg'),'err',USE.find(u=>u.k===neg.k).n+': ใช้ไปมากกว่าที่มี — ตรวจยอดยกมาอีกครั้ง');return}
   $('#uSave').disabled=true;note($('#uMsg'),'warn','กำลังบันทึก…');
-  try{const r=await call('submitDaily',CRED,{items,date:$('#uDate').value});DAILY=r.rows||DAILY;
+  try{const r=await call('submitDaily',CRED,{items,date:$('#uDate').value,shift:SHIFT});DAILY=r.rows||DAILY;
     $$('#uList input').forEach(el=>{el.value='';delete el.dataset.touched});fillCarry();dailySum();drawHist();
     note($('#uMsg'),'',''); note($('#homeMsg'),'ok','✓ '+r.msg);pushRecent(r.msg);show('vHome')}
   catch(err){note($('#uMsg'),'err',errText(err));$('#uSave').disabled=false}};
