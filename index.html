@@ -126,7 +126,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
     <div class="msg warn" id="noIng" hidden>ยังไม่มีรายการวัตถุดิบ — ขอให้เจ้าของร้านกด “ส่งรายการวัตถุดิบ” ในหน้าบัญชีครัว</div>
     <div class="big">
       <button class="primary" data-go="vRecv">📦 รับของเข้า<span>ของมาส่ง / ไปซื้อมา ใส่จำนวนและราคา แนบรูปบิล</span></button>
-      <button data-go="vUse">🥩 สมุดของสดรายวัน<span>ไก่ชิ้น ไก่บด เนื้อ ทะเล · ยกมา รับเพิ่ม ใช้ไป คงเหลือ (ถุง)</span></button>
+      <button data-go="vUse">🥩 สมุดของสดรายวัน<span>ครัว (ถุง) · ก้อนบิงซู · ยกมา รับเพิ่ม ใช้ไป คงเหลือ</span></button>
       <button data-go="vCount">🧮 นับสต็อก<span>นับของที่เหลือ ใส่เฉพาะรายการที่นับ</span></button>
       <button data-go="vNew">➕ เพิ่มวัตถุดิบใหม่<span>ของที่ยังไม่มีในรายการ เพิ่มแล้วใช้ได้ทันที</span></button>
     </div>
@@ -157,7 +157,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
   <section id="vUse" hidden>
     <form class="card" id="fUse">
       <div style="display:flex;justify-content:space-between;align-items:center"><h2>สมุดของสดรายวัน</h2><button type="button" class="ghost" data-go="vHome">← กลับ</button></div>
-      <p class="small muted" style="margin:0">นับเป็น <b>ถุง</b> · ยกมา + รับเพิ่ม − ใช้ไป = คงเหลือ (คิดให้อัตโนมัติ) · ยอดยกมาดึงจากคงเหลือครั้งล่าสุด แก้ได้ถ้าไม่ตรง · รายการไหนไม่มีความเคลื่อนไหว ปล่อยว่าง</p>
+      <p class="small muted" style="margin:0">ครัวนับเป็น <b>ถุง</b> · บิงซูนับเป็น <b>ก้อน</b> · ยกมา + รับ/ทำเพิ่ม − ใช้/เปิดใช้ = คงเหลือ (คิดให้อัตโนมัติ) · ยอดยกมาดึงจากคงเหลือครั้งล่าสุด แก้ได้ถ้าไม่ตรง · รายการไหนไม่มีความเคลื่อนไหว ปล่อยว่าง</p>
       <label>วันที่<input id="uDate" type="date" required></label>
       <div class="shiftrow">กะ<div class="seg" data-seg="shift" role="group" aria-label="กะ"></div></div>
       <div id="uList"></div>
@@ -376,20 +376,27 @@ function drawShift(){$$('[data-seg="shift"]').forEach(g=>g.innerHTML=SHIFTS.map(
 document.addEventListener('click',e=>{const b=e.target.closest('[data-shift]');if(b){SHIFT=b.dataset.shift;drawShift()}});
 SHIFT=defShift();
 
-/* สมุดของสดรายวัน (ถุง) */
-const USE=[{k:'chicken',ic:'🍗',n:'ไก่ชิ้น',s:'อกไก่'},{k:'mince',ic:'🥣',n:'ไก่บด',s:'ไก่สับ'},{k:'beef',ic:'🥩',n:'เนื้อ',s:'เนื้อวัว'},{k:'sea',ic:'🦐',n:'ทะเล',s:'กุ้ง + หมึก'}];
+/* สมุดของสดรายวัน: แบ่งตามส่วน · ครัวนับเป็นถุง · บิงซูนับก้อนบิงซู */
+const BAG={u:'ถุง',r:'รับเพิ่ม',x:'ใช้ไป'},BLK={u:'ก้อน',r:'ทำเพิ่ม',x:'เปิดใช้'};
+const USE=[{k:'chicken',sec:'ครัว',ic:'🍗',n:'ไก่ชิ้น',s:'อกไก่',...BAG},{k:'mince',sec:'ครัว',ic:'🥣',n:'ไก่บด',s:'ไก่สับ',...BAG},{k:'beef',sec:'ครัว',ic:'🥩',n:'เนื้อ',s:'เนื้อวัว',...BAG},{k:'sea',sec:'ครัว',ic:'🦐',n:'ทะเล',s:'กุ้ง + หมึก',...BAG},
+  {k:'bmilk',sec:'บิงซู',ic:'🥛',n:'ก้อนนม',s:'ก้อนบิงซู',...BLK},{k:'bchoc',sec:'บิงซู',ic:'🍫',n:'ก้อนช็อก',s:'ก้อนบิงซู',...BLK},{k:'bthai',sec:'บิงซู',ic:'🧡',n:'ก้อนชาเย็น',s:'ก้อนบิงซู',...BLK},{k:'bgreen',sec:'บิงซู',ic:'🍵',n:'ก้อนชาเขียว',s:'ก้อนบิงซู',...BLK}];
+const USEC=SEC.filter(c=>USE.some(u=>u.sec===c));let uSec='';
 let DAILY=null,hK='chicken';
 const fmtN=v=>(Math.round(v*100)/100).toLocaleString('th-TH');
 const fmtD=d=>{const t=new Date(d+'T00:00:00');return isNaN(t)?d:t.toLocaleDateString('th-TH',{day:'numeric',month:'short'})};
-$('#uList').innerHTML=USE.map(u=>`<div class="dItem" data-k="${u.k}">
-  <div class="dHead"><span class="ic" aria-hidden="true">${u.ic}</span><div><b>${u.n}</b><div class="small muted">${u.s}</div></div><span class="rem">คงเหลือ <b data-rem>–</b> ถุง</span></div>
+$('#uList').innerHTML=`<div class="chips" id="uChips"></div>`+USEC.map(c=>`<div class="dSec" data-sec="${c}"><div class="cat">${SEC_ICON[c]} ${c}<span class="small muted" data-sum="${c}"></span></div>`+USE.filter(u=>u.sec===c).map(u=>`<div class="dItem" data-k="${u.k}">
+  <div class="dHead"><span class="ic" aria-hidden="true">${u.ic}</span><div><b>${u.n}</b><div class="small muted">${u.s}</div></div><span class="rem">คงเหลือ <b data-rem>–</b> ${u.u}</span></div>
   <div class="dGrid">
-    <label>ยกมา<input data-f="carry" type="number" min="0" step="any" inputmode="decimal" placeholder="ถุง"></label>
-    <label>รับเพิ่ม<input data-f="recv" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
-    <label>ใช้ไป<input data-f="used" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+    <label>ยกมา<input data-f="carry" type="number" min="0" step="any" inputmode="decimal" placeholder="${u.u}"></label>
+    <label>${u.r}<input data-f="recv" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
+    <label>${u.x}<input data-f="used" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label>
   </div>
   <label>ผู้เบิก / หมายเหตุ<input data-f="note" maxlength="80" placeholder="เช่น ฟิฟ เบิกช่วงเช้า"></label>
-</div>`).join('');
+</div>`).join('')+`</div>`).join('');
+function drawUSec(){$('#uChips').innerHTML=[['','ทั้งหมด'],...USEC.map(c=>[c,SEC_ICON[c]+' '+c])].map(([v,l])=>`<button type="button" class="chip" data-us="${v}" aria-pressed="${uSec===v}">${l}</button>`).join('');
+  $$('#uList .dSec').forEach(d=>d.hidden=!!uSec&&d.dataset.sec!==uSec)}
+$('#uList').addEventListener('click',e=>{const b=e.target.closest('[data-us]');if(b){uSec=b.dataset.us;drawUSec()}});
+drawUSec();
 const lastRemain=k=>{const r=(DAILY||[]).filter(x=>x.k===k);return r.length?r[r.length-1].remain:null};
 function fillCarry(){USE.forEach(u=>{const el=$(`.dItem[data-k="${u.k}"] [data-f="carry"]`),v=lastRemain(u.k);if(!el.dataset.touched)el.value=v==null?'':v;calcItem(u.k)})}
 function calcItem(k){const box=$(`.dItem[data-k="${k}"]`),g=f=>box.querySelector(`[data-f="${f}"]`).value;
@@ -398,14 +405,17 @@ function calcItem(k){const box=$(`.dItem[data-k="${k}"]`),g=f=>box.querySelector
   out.textContent=g('carry')===''&&!active?'–':fmtN(rem);box.querySelector('.rem').classList.toggle('neg',rem<0);return active}
 function dailyItems(){return USE.filter(u=>$(`.dItem[data-k="${u.k}"]`).classList.contains('on')).map(u=>{const box=$(`.dItem[data-k="${u.k}"]`),g=f=>box.querySelector(`[data-f="${f}"]`).value;
   return {k:u.k,carry:g('carry'),recv:g('recv'),used:g('used'),note:g('note').trim()}})}
-function dailySum(){const n=USE.filter(u=>calcItem(u.k)).length;$('#uSave').disabled=!n;$('#uSave').textContent=n?`บันทึก ${n} รายการ · ${SHIFT}`:'บันทึกสมุดของสด'}
+function secSum(){USEC.forEach(c=>{const L=USE.filter(u=>u.sec===c);if(L[0].u!=='ก้อน'){$(`[data-sum="${c}"]`).textContent='';return}
+  let used=0,rem=0,any=false;L.forEach(u=>{const box=$(`.dItem[data-k="${u.k}"]`),g=f=>box.querySelector(`[data-f="${f}"]`).value;if(g('carry')!==''||g('used')!=='')any=true;used+=+g('used')||0;rem+=(+g('carry')||0)+(+g('recv')||0)-(+g('used')||0)});
+  $(`[data-sum="${c}"]`).textContent=any?` · เปิดใช้รวม ${fmtN(used)} ก้อน · คงเหลือรวม ${fmtN(rem)} ก้อน`:''})}
+function dailySum(){secSum();const n=USE.filter(u=>calcItem(u.k)).length;$('#uSave').disabled=!n;$('#uSave').textContent=n?`บันทึก ${n} รายการ · ${SHIFT}`:'บันทึกสมุดของสด'}
 $('#uList').oninput=e=>{const el=e.target.closest('[data-f]');if(!el)return;if(el.dataset.f==='carry')el.dataset.touched='1';note($('#uMsg'),'','');dailySum()};
 $('#uList').onkeydown=e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;const ins=$$('#uList input'),k=ins.indexOf(e.target);if(k<0)return;e.preventDefault();(ins[k+1]||$('#uSave')).focus()};
 function drawHist(){
   $('#hChips').innerHTML=USE.map(u=>`<button type="button" class="chip" data-hk="${u.k}" aria-pressed="${hK===u.k}">${u.ic} ${u.n}</button>`).join('');
   if(!DAILY){$('#hTbl').innerHTML='<p class="muted small">กำลังโหลด…</p>';return}
-  const rows=DAILY.filter(x=>x.k===hK).slice(-14).reverse();
-  $('#hTbl').innerHTML=rows.length?`<table><thead><tr><th>วันที่</th><th>กะ</th><th>ยกมา</th><th>รับเพิ่ม</th><th>ใช้ไป</th><th>คงเหลือ</th><th>ผู้เบิก / หมายเหตุ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(fmtD(r.date))}</td><td>${esc((r.shift||'').replace('กะ',''))||'–'}</td><td>${fmtN(r.carry)}</td><td>${r.recv?'+'+fmtN(r.recv):'–'}</td><td>${r.used?'−'+fmtN(r.used):'–'}</td><td class="r">${fmtN(r.remain)}</td><td>${esc([r.note,r.note&&r.note.includes(r.by)?'':'('+r.by+')'].filter(Boolean).join(' '))}</td></tr>`).join('')}</tbody></table>`
+  const hu=USE.find(u=>u.k===hK)||USE[0];const rows=DAILY.filter(x=>x.k===hK).slice(-14).reverse();
+  $('#hTbl').innerHTML=rows.length?`<table><thead><tr><th>วันที่</th><th>กะ</th><th>ยกมา</th><th>${hu.r}</th><th>${hu.x}</th><th>คงเหลือ (${hu.u})</th><th>ผู้เบิก / หมายเหตุ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(fmtD(r.date))}</td><td>${esc((r.shift||'').replace('กะ',''))||'–'}</td><td>${fmtN(r.carry)}</td><td>${r.recv?'+'+fmtN(r.recv):'–'}</td><td>${r.used?'−'+fmtN(r.used):'–'}</td><td class="r">${fmtN(r.remain)}</td><td>${esc([r.note,r.note&&r.note.includes(r.by)?'':'('+r.by+')'].filter(Boolean).join(' '))}</td></tr>`).join('')}</tbody></table>`
     :'<p class="muted small">ยังไม่มีบันทึกของรายการนี้</p>'}
 $('#hChips').onclick=e=>{const b=e.target.closest('[data-hk]');if(b){hK=b.dataset.hk;drawHist()}};
 async function loadDaily(){drawHist();try{DAILY=(await call('getDaily',CRED)).rows||[]}catch(err){DAILY=DAILY||[];note($('#uMsg'),'err','โหลดยอดยกมาไม่ได้: '+errText(err))}fillCarry();dailySum();drawHist()}
