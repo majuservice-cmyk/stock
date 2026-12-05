@@ -140,6 +140,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
     <form class="card" id="fRecv">
       <div style="display:flex;justify-content:space-between;align-items:center"><h2>รับของเข้า</h2><button type="button" class="ghost" data-go="vHome">← กลับ</button></div>
       <p class="small muted" style="margin:0">ใส่ได้หลายอย่างในครั้งเดียว เช่น ไก่ เนื้อ ผัก — กด “＋ เพิ่มรายการ”</p>
+      <div class="msg ok" style="margin:0">📷 ไม่มีเวลากรอก? ถ่ายรูปใบเสร็จหรือรูปที่จดด้วยลายมือ แล้วกดบันทึกได้เลย ไม่ต้องเลือกรายการ</div>
       <div id="rRows"></div>
       <button type="button" id="rAdd">＋ เพิ่มรายการ</button>
       <button type="button" class="ghost" data-go="vNew" style="align-self:flex-start;padding:4px 0">ไม่มีในรายการ? เพิ่มวัตถุดิบใหม่ →</button>
@@ -147,7 +148,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
         <label>วันที่<input id="rDate" type="date" required></label>
         <label>หมายเหตุ<input id="rNote" maxlength="120" placeholder="เช่น ร้านค้า"></label>
       </div>
-      <div><div class="small muted" style="margin-bottom:6px">รูปบิล / ของที่รับ (สูงสุด 3 รูป)</div><div class="thumbs" data-ph="r"></div></div>
+      <div><div class="small muted" style="margin-bottom:6px">รูปใบเสร็จ / ลายมือ / ของที่รับ (สูงสุด 3 รูป)</div><div class="thumbs" data-ph="r"></div></div>
       <div class="msg" id="rMsg" hidden></div>
       <button class="primary" id="rSave">บันทึกรับเข้า</button>
     </form>
@@ -161,6 +162,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
       <label>วันที่<input id="uDate" type="date" required></label>
       <div class="shiftrow">กะ<div class="seg" data-seg="shift" role="group" aria-label="กะ"></div></div>
       <div id="uList"></div>
+      <div><div class="small muted" style="margin-bottom:6px">📷 รูปที่จดด้วยลายมือ (ไม่บังคับ · ถ้าไม่มีเวลากรอก แนบรูปอย่างเดียวแล้วกดบันทึกได้)</div><div class="thumbs" data-ph="u"></div></div>
       <div class="msg" id="uMsg" hidden></div>
       <button class="primary" id="uSave" disabled>บันทึกสมุดของสด</button>
     </form>
@@ -204,13 +206,13 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
   </section>
 </div>
 
-<input type="file" id="file" accept="image/*" capture="environment" hidden>
+<input type="file" id="file" accept="image/*" hidden>
 
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ME='',DATA={ings:[]},TODAY='',cat='',counts={};
-const photos={r:[],c:[]};let phTarget='r';
+const photos={r:[],c:[],u:[]};let phTarget='r';
 
 const API='https://script.google.com/macros/s/AKfycbxwveFO7VeFUwqDaBjjklPPjluWcaVr4Mk5R6w9Ubz332EULIFCPYLZlI0gmPw4cyqP/exec';
 /* ส่งแบบไม่แนบคุกกี้ Google: เปิดได้แม้ Chrome ล็อกอินหลายบัญชี */
@@ -282,7 +284,8 @@ function groups(){const m=new Map(ST.map(t=>[t,[]]));DATA.ings.forEach(i=>m.get(
 /* ---------- photos ---------- */
 function drawPh(k){const box=$(`[data-ph="${k}"]`);
   box.innerHTML=photos[k].map((p,n)=>`<span class="thumb"><img src="${p}" alt="รูปที่ ${n+1}"><button type="button" data-rm="${n}" aria-label="เอารูปออก">✕</button></span>`).join('')+
-    (photos[k].length<3?`<button type="button" data-add="${k}">📷 ${photos[k].length?'เพิ่มรูป':'ถ่าย/แนบรูป'}</button>`:'');}
+    (photos[k].length<3?`<button type="button" data-add="${k}">📷 ${photos[k].length?'เพิ่มรูป':'ถ่าย/แนบรูป'}</button>`:'');
+  if(k==='u')try{dailySum()}catch(e){}}
 $$('[data-ph]').forEach(box=>{const k=box.dataset.ph;drawPh(k);
   box.onclick=e=>{const a=e.target.closest('[data-add]'),r=e.target.closest('[data-rm]');
     if(a){phTarget=k;$('#file').click()}if(r){photos[k].splice(+r.dataset.rm,1);drawPh(k)}}});
@@ -339,7 +342,7 @@ $('#fRecv').onsubmit=async e=>{e.preventDefault();
     if(!(+qty>0)){bad=bad||`รายการที่ ${k+1}: ใส่จำนวน`;return}
     items.push({ingId,qty,paid})});
   if(bad){note($('#rMsg'),'err',bad);return}
-  if(!items.length){note($('#rMsg'),'err','เลือกวัตถุดิบและใส่จำนวนอย่างน้อย 1 รายการ');return}
+  if(!items.length&&!photos.r.length){note($('#rMsg'),'err','เลือกวัตถุดิบและใส่จำนวน หรือแนบรูปใบเสร็จ / รูปลายมือ');return}
   const d={items,date:$('#rDate').value,note:$('#rNote').value,photos:photos.r};
   $('#rSave').disabled=true;note($('#rMsg'),'warn','กำลังบันทึก…');
   try{const r=await call('submitReceive',CRED,d);
@@ -408,7 +411,7 @@ function dailyItems(){return USE.filter(u=>$(`.dItem[data-k="${u.k}"]`).classLis
 function secSum(){USEC.forEach(c=>{const L=USE.filter(u=>u.sec===c);if(L[0].u!=='ก้อน'){$(`[data-sum="${c}"]`).textContent='';return}
   let used=0,rem=0,any=false;L.forEach(u=>{const box=$(`.dItem[data-k="${u.k}"]`),g=f=>box.querySelector(`[data-f="${f}"]`).value;if(g('carry')!==''||g('used')!=='')any=true;used+=+g('used')||0;rem+=(+g('carry')||0)+(+g('recv')||0)-(+g('used')||0)});
   $(`[data-sum="${c}"]`).textContent=any?` · เปิดใช้รวม ${fmtN(used)} ก้อน · คงเหลือรวม ${fmtN(rem)} ก้อน`:''})}
-function dailySum(){secSum();const n=USE.filter(u=>calcItem(u.k)).length;$('#uSave').disabled=!n;$('#uSave').textContent=n?`บันทึก ${n} รายการ · ${SHIFT}`:'บันทึกสมุดของสด'}
+function dailySum(){secSum();const n=USE.filter(u=>calcItem(u.k)).length,p=photos.u.length;$('#uSave').disabled=!n&&!p;$('#uSave').textContent=n?`บันทึก ${n} รายการ${p?' + รูป':''} · ${SHIFT}`:p?`บันทึกรูป ${p} รูป · ${SHIFT}`:'บันทึกสมุดของสด'}
 $('#uList').oninput=e=>{const el=e.target.closest('[data-f]');if(!el)return;if(el.dataset.f==='carry')el.dataset.touched='1';note($('#uMsg'),'','');dailySum()};
 $('#uList').onkeydown=e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;const ins=$$('#uList input'),k=ins.indexOf(e.target);if(k<0)return;e.preventDefault();(ins[k+1]||$('#uSave')).focus()};
 function drawHist(){
@@ -419,11 +422,11 @@ function drawHist(){
     :'<p class="muted small">ยังไม่มีบันทึกของรายการนี้</p>'}
 $('#hChips').onclick=e=>{const b=e.target.closest('[data-hk]');if(b){hK=b.dataset.hk;drawHist()}};
 async function loadDaily(){drawHist();try{DAILY=(await call('getDaily',CRED)).rows||[]}catch(err){DAILY=DAILY||[];note($('#uMsg'),'err','โหลดยอดยกมาไม่ได้: '+errText(err))}fillCarry();dailySum();drawHist()}
-$('#fUse').onsubmit=async e=>{e.preventDefault();const items=dailyItems();if(!items.length)return;
+$('#fUse').onsubmit=async e=>{e.preventDefault();const items=dailyItems();if(!items.length&&!photos.u.length)return;
   const miss=items.find(x=>x.carry==='');if(miss){note($('#uMsg'),'err','ใส่ยอดยกมาของ '+USE.find(u=>u.k===miss.k).n+' (ถ้าไม่มีเหลือ ใส่ 0)');return}
   const neg=items.find(x=>(+x.carry||0)+(+x.recv||0)-(+x.used||0)<0);if(neg){note($('#uMsg'),'err',USE.find(u=>u.k===neg.k).n+': ใช้ไปมากกว่าที่มี — ตรวจยอดยกมาอีกครั้ง');return}
   $('#uSave').disabled=true;note($('#uMsg'),'warn','กำลังบันทึก…');
-  try{const r=await call('submitDaily',CRED,{items,date:$('#uDate').value,shift:SHIFT});DAILY=r.rows||DAILY;
+  try{const r=await call('submitDaily',CRED,{items,date:$('#uDate').value,shift:SHIFT,photos:photos.u});DAILY=r.rows||DAILY;photos.u=[];drawPh('u');
     $$('#uList input').forEach(el=>{el.value='';delete el.dataset.touched});fillCarry();dailySum();drawHist();
     note($('#uMsg'),'',''); note($('#homeMsg'),'ok','✓ '+r.msg);pushRecent(r.msg);show('vHome')}
   catch(err){note($('#uMsg'),'err',errText(err));$('#uSave').disabled=false}};
