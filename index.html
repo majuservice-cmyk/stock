@@ -116,6 +116,11 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
 .ckItem.due{background:var(--warn-bg)}
 .ckItem .day{display:inline-block;font-weight:700;color:var(--accent);margin-right:6px}
 .ckSave{font-size:.85rem;color:var(--muted);min-height:1.3em}
+.ckSign{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-top:1px dashed var(--line);background:var(--sunk)}
+.ckSign .who{flex:1;min-width:0;font-size:.92rem}
+.ckSign .who b{color:var(--accent)}
+.ckSign .small{display:block;color:var(--muted);font-size:.8rem}
+.ckSign button{padding:9px 14px}
 #kPh button{white-space:nowrap;padding:10px 4px;font-size:.92rem}
 .inst{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--soft);color:var(--ink);font-size:.92rem}
 .inst span{flex:1;min-width:0}
@@ -217,7 +222,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--surfa
   <section id="vCheck" hidden>
     <div class="card">
       <div class="ckTop"><h2>เช็คลิสต์การทำงาน</h2><button type="button" class="ghost" data-go="vHome">← กลับ</button></div>
-      <p class="small muted" style="margin:0">ติ๊กเมื่อทำงานนั้นเสร็จ ระบบบันทึกชื่อคุณและเวลาให้อัตโนมัติ ทุกคนเห็นรายการเดียวกัน</p>
+      <p class="small muted" style="margin:0">ติ๊กเมื่อทำงานนั้นเสร็จ ระบบเซ็นชื่อคุณและเวลาให้อัตโนมัติ เสร็จแล้วผู้รับผิดชอบกด ✍️ ลงชื่อท้ายโซน</p>
       <label>วันที่<input id="kDate" type="date"></label>
       <div class="seg" id="kPh" role="group" aria-label="ช่วงเวลา"></div>
       <div class="ckBar" aria-hidden="true"><i id="kBar" style="width:0"></i></div>
@@ -483,11 +488,13 @@ function drawCheck(){
   $('#kProg').innerHTML=`ทำแล้ว <b>${done}</b> จาก ${tasks.length} งาน · ${PH.find(p=>p[0]===ckPh)[1].replace(/^\S+\s/,'')}${ckPh==='m'?' (เดือนนี้)':''}`;
   const zones=CK.zones.filter(Z=>tasks.some(t=>t.z===Z.z));
   if(!ckOpen.size&&zones.length===1)ckOpen.add(zones[0].z);
-  $('#kList').innerHTML=zones.map(Z=>{const L=tasks.filter(t=>t.z===Z.z),n=L.filter(t=>S[t.id]&&S[t.id].done).length;
-    return `<details class="ckZone${n===L.length?' full':''}" data-z="${Z.z}"${ckOpen.has(Z.z)||ckPh==='m'?' open':''}><summary><span aria-hidden="true">${Z.ic}</span><span>${esc(Z.n)}</span><span class="cnt">${n===L.length?'✓ ครบ ':''}${n}/${L.length}</span></summary>`+
+  $('#kList').innerHTML=zones.map(Z=>{const L=tasks.filter(t=>t.z===Z.z),n=L.filter(t=>S[t.id]&&S[t.id].done).length,sid=Z.z+'-'+ckPh+'s',sg=S[sid]||{};
+    return `<details class="ckZone${n===L.length?' full':''}" data-z="${Z.z}"${ckOpen.has(Z.z)||ckPh==='m'?' open':''}><summary><span aria-hidden="true">${Z.ic}</span><span>${esc(Z.n)}</span><span class="cnt">${S[sid]&&S[sid].done?'✍️ ':''}${n===L.length?'✓ ครบ ':''}${n}/${L.length}</span></summary>`+
       L.map(t=>{const s=S[t.id]||{},id='ck_'+t.id,on=!!s.done;
-        const by=on?`✓ ${esc(s.by)}${tHM(s.ts)?' · '+tHM(s.ts)+' น.':''}`:'';
-        return `<div class="ckItem${on?' done':''}${!on&&ckDue(t)?' due':''}" data-id="${t.id}"><input type="checkbox" id="${id}"${on?' checked':''}><label for="${id}"><span>${t.day?`<span class="day">วันที่ ${t.day}</span>`:''}<span class="t">${esc(t.text)}</span>${by?`<span class="by">${by}</span>`:''}${s.note?`<span class="by">📝 ${esc(s.note)}</span>`:''}</span></label><button type="button" class="ghost nb" data-note aria-label="หมายเหตุ ${esc(t.text)}">📝</button><input class="ni" data-ni maxlength="120" placeholder="หมายเหตุ เช่น น้ำยาหมด" value="${esc(s.note||'')}" hidden></div>`}).join('')+`</details>`}).join('');
+        const by=on?`✍️ เซ็น: ${esc(s.by)}${tHM(s.ts)?' · '+tHM(s.ts)+' น.':''}`:'';
+        return `<div class="ckItem${on?' done':''}${!on&&ckDue(t)?' due':''}" data-id="${t.id}"><input type="checkbox" id="${id}"${on?' checked':''}><label for="${id}"><span>${t.day?`<span class="day">วันที่ ${t.day}</span>`:''}<span class="t">${esc(t.text)}</span>${by?`<span class="by">${by}</span>`:''}${s.note?`<span class="by">📝 ${esc(s.note)}</span>`:''}</span></label><button type="button" class="ghost nb" data-note aria-label="หมายเหตุ ${esc(t.text)}">📝</button><input class="ni" data-ni maxlength="120" placeholder="หมายเหตุ เช่น น้ำยาหมด" value="${esc(s.note||'')}" hidden></div>`}).join('')+
+      (sg.done?`<div class="ckSign"><span class="who">✍️ ผู้รับผิดชอบโซน: <b>${esc(sg.by)}</b>${tHM(sg.ts)?' · '+tHM(sg.ts)+' น.':''}<span class="small">ลงชื่อรับรองว่า${ckPh==='m'?'งานรายเดือน':'งาน'+PH.find(p=>p[0]===ckPh)[2]}ของโซนนี้เรียบร้อย</span></span><button type="button" class="ghost" data-unsign="${sid}">ยกเลิกลงชื่อ</button></div>`
+        :`<div class="ckSign"><span class="who">ผู้รับผิดชอบโซน<span class="small">${n<L.length?'ยังเหลือ '+(L.length-n)+' งาน — ลงชื่อได้เมื่อตรวจแล้ว':'ทำครบแล้ว กดลงชื่อรับรอง'}</span></span><button type="button" class="${n===L.length?'primary':''}" data-sign="${sid}">✍️ ลงชื่อ ${esc(ME)}</button></div>`)+`</details>`}).join('');
 }
 async function loadCheck(){note($('#kMsg'),'','');if(!CK||CK.date!==$('#kDate').value){CK=null;$('#kProg').textContent='กำลังโหลด…'}drawCheck();
   try{CK=await call('getChecklist',CRED,{date:$('#kDate').value});drawCheck()}
@@ -505,7 +512,8 @@ $('#kList').addEventListener('toggle',e=>{const d=e.target.closest('details[data
 $('#kList').addEventListener('change',e=>{const it=e.target.closest('.ckItem');if(!it||!CK)return;const id=it.dataset.id,s=CK.state[id]||{};
   if(e.target.type==='checkbox')ckQueue(id,e.target.checked,s.note||'');
   else if(e.target.matches('[data-ni]'))ckQueue(id,!!s.done,e.target.value.trim())});
-$('#kList').addEventListener('click',e=>{const b=e.target.closest('[data-note]');if(!b)return;const ni=b.closest('.ckItem').querySelector('[data-ni]');ni.hidden=!ni.hidden;if(!ni.hidden)ni.focus()});
+$('#kList').addEventListener('click',e=>{const g=e.target.closest('[data-sign],[data-unsign]');if(g&&CK){const id=g.dataset.sign||g.dataset.unsign;ckQueue(id,!!g.dataset.sign,'');return}
+  const b=e.target.closest('[data-note]');if(!b)return;const ni=b.closest('.ckItem').querySelector('[data-ni]');ni.hidden=!ni.hidden;if(!ni.hidden)ni.focus()});
 addEventListener('pagehide',()=>{if(ckPend.size)ckFlush()});
 
 /* personal link > remembered on this phone > pick a name */
